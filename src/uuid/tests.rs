@@ -1,9 +1,4 @@
 #[test]
-fn v4() {
-    let _ = super::v4();
-}
-
-#[test]
 fn v5_deterministic() {
     use super::Uuid;
     let a = super::v5(Uuid::NAMESPACE_OID, "cryptox");
@@ -23,13 +18,16 @@ fn v5_known_value() {
 }
 
 #[test]
-fn v7() {
-    let _ = super::v7();
+fn v5_differs_per_name() {
+    use super::Uuid;
+    let a = super::v5(Uuid::NAMESPACE_OID, "cryptox/one");
+    let b = super::v5(Uuid::NAMESPACE_OID, "cryptox/two");
+    assert_ne!(a, b);
 }
 
 #[test]
 fn stringify_roundtrip() {
-    let id = super::v4();
+    let id = super::v5(super::Uuid::NAMESPACE_OID, "cryptox");
     let parsed = super::stringify(&id.to_string()).unwrap();
     assert_eq!(id, parsed);
 }

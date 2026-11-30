@@ -1,32 +1,22 @@
 //! # UUID Module
 //!
-//! Provides functions to generate Universally Unique Identifiers (UUIDs)
-//! version 4, 5 and 7, parse them from strings, and access the [`Uuid`] type.
+//! Provides deterministic UUIDv5 generation — the same namespace and name
+//! always map to the same UUID — plus string parsing and the [`Uuid`] type.
 //! Requires the `uuid` feature.
+//!
+//! v5 needs no randomness source, so it works everywhere the crate does,
+//! including `wasm32-unknown-unknown` (workerd / browser).
 //!
 //! The `stringify` function wraps [`Uuid::from_str`] to turn a string back
 //! into a [`Uuid`].
 
 pub use uuid::Uuid;
 
-/// Generates a Universally Unique Identifier version 4.
+/// Generates a deterministic Universally Unique Identifier version 5.
 ///
-/// # Examples
-///
-/// ```
-/// use cryptox::uuid;
-/// let id = uuid::v4();
-/// println!("Id is: {}", id);
-/// ```
-pub fn v4() -> Uuid {
-    Uuid::new_v4()
-}
-
-/// Generates a Universally Unique Identifier version 5.
-///
-/// Version 5 is deterministic: the same namespace and name always map to the
-/// same UUID. Useful for stable identities derived from content, such as
-/// vector-database point IDs.
+/// The same namespace and name always map to the same UUID. Useful for
+/// stable identities derived from content, such as vector-database point
+/// ids keyed by `relpath#index`.
 ///
 /// # Examples
 ///
@@ -38,19 +28,6 @@ pub fn v4() -> Uuid {
 /// ```
 pub fn v5(ns: Uuid, name: &str) -> Uuid {
     Uuid::new_v5(&ns, name.as_bytes())
-}
-
-/// Generates a Universally Unique Identifier version 7.
-///
-/// # Examples
-///
-/// ```
-/// use cryptox::uuid;
-/// let id = uuid::v7();
-/// println!("Id is: {}", id);
-/// ```
-pub fn v7() -> Uuid {
-    Uuid::now_v7()
 }
 
 /// Parses a UUID string into a [`Uuid`].
@@ -66,7 +43,7 @@ pub fn v7() -> Uuid {
 ///
 /// ```
 /// use cryptox::uuid::{self, Uuid};
-/// let id = uuid::v4();
+/// let id = uuid::v5(Uuid::NAMESPACE_OID, "stable-thing");
 /// let parsed = uuid::stringify(&id.to_string()).unwrap();
 /// assert_eq!(id, parsed);
 /// ```

@@ -1,13 +1,13 @@
-use cryptox::{hash::Algorithm, hash::StreamingHasher, rand, uuid, uuid::Uuid};
+use cryptox::{encrypt, hash::Algorithm, hash::StreamingHasher, uuid, uuid::Uuid};
 
 fn main() {
-    let id = String::from(uuid::v7());
-    println!("Id is - {}", id);
+    let id = String::from(uuid::v5(Uuid::NAMESPACE_OID, "cryptox/document"));
+    println!("Stable UUID v5 is - {}", id);
 
-    let mut sha = Algorithm::sha256(&id.as_bytes());
+    let mut sha = Algorithm::sha256(id.as_bytes());
     println!("SHA256 is - {}", sha);
 
-    sha = Algorithm::sha512(&id.as_bytes());
+    sha = Algorithm::sha512(id.as_bytes());
     println!("SHA512 is - {}", sha);
 
     let streamed = StreamingHasher::new(Algorithm::Sha256)
@@ -16,18 +16,21 @@ fn main() {
         .finalize_hex();
     println!("Streaming SHA256 is - {}", streamed);
 
-    let stable = uuid::v5(Uuid::NAMESPACE_OID, "cryptox/document");
-    println!("Stable UUID v5 is - {}", stable);
+    let parsed = uuid::stringify(&id).unwrap();
+    println!("Parsed back is - {} (matches: {})", parsed, parsed.to_string() == id);
 
-    let parsed = uuid::stringify(&stable.to_string()).unwrap();
-    println!("Parsed back is - {} (matches: {})", parsed, parsed == stable);
+    let key: [u8; encrypt::KEY_LEN] = encrypt::derive(
+        b"master secret",
+        b"metalmind/v1",
+        b"metalmind/rag",
+        encrypt::KEY_LEN,
+    )
+    .unwrap()
+    .try_into()
+    .unwrap();
+    let sealed = encrypt::seal(&key, b"payload", b"chunk-meta").unwrap();
+    println!("Sealed blob is - {} bytes", sealed.len());
 
-    let bytes = rand::bytes(10);
-    println!("Bytes are - {:?}", bytes);
-
-    let hex = rand::hex(10);
-    println!("Hex is - {}", hex);
-
-    let val = rand::range(0, 10);
-    println!("Value is - {}", val);
+    let opened = encrypt::open(&key, &sealed, b"chunk-meta").unwrap();
+    println!("Opened back is - {}", String::from_utf8_lossy(&opened));
 }

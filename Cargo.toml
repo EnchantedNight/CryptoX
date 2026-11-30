@@ -2,14 +2,22 @@
 name = "cryptox"
 description = "Centralized crypto utilities for rust"
 license = "MIT"
-version = "1.1.0"
+version = "2.0.0"
 edition = "2024"
 
 [dependencies]
-uuid = { version = "1.21.0", features = ["v4", "v5", "v7"], optional = true }
+uuid = { version = "1.21.0", optional = true, features = ["v5"] }
 sha2 = { version = "0.10.9", optional = true }
-rand = { version = "0.10.0", optional = true, features = ["std"] }
-hex = { version = "0.4.3", optional = true }
+aes-gcm = { version = "0.11", optional = true, default-features = false, features = ["aes", "alloc"] }
+hkdf = { version = "0.12", optional = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+getrandom = "0.3"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "0.2"
+js-sys = "0.3"
+web-sys = { version = "0.3", features = ["Crypto"] }
 
 [[example]]
 name = "main"
@@ -18,8 +26,7 @@ name = "main"
 
 hash = ["dep:sha2"]
 uuid = ["dep:uuid"]
-rand = ["dep:rand", "dep:hex"]
+encrypt = ["dep:aes-gcm", "dep:hkdf"]
 
-full = ["hash", "uuid", "rand"]
-
+full = ["hash", "uuid", "encrypt"]
 default = []

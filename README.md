@@ -4,9 +4,9 @@
 
 ## Features
 
-- **`uuid`**: Provides functions to generate Universally Unique Identifiers (UUIDs) version 4, 5 and 7, parse them back from strings (`stringify`), and access the `Uuid` type.
-- **`hash`**: Provides one-shot SHA-256/SHA-512 hashes via `Algorithm`, and incremental hashing via `StreamingHasher` (pick an algorithm with an `Algorithm` enum, chainable `update`, `finalize_hex` / `finalize_bytes`).
-- **`rand`**: Provides functions to generate random bytes, hex strings, and number ranges.
+- **`uuid`**: Deterministic UUIDv5 generation — same namespace + name, same UUID (`v5`) — plus string parsing (`stringify`) and the `Uuid` type. Needs no randomness source, so it works everywhere the crate does.
+- **`hash`**: One-shot SHA-256/SHA-512 hashes via `Algorithm`, and incremental hashing via `StreamingHasher` (pick an algorithm with an `Algorithm` enum, chainable `update`, `finalize_hex` / `finalize_bytes`).
+- **`encrypt`**: AES-256-GCM sealing (`seal` / `open`, fresh 12-byte nonce per seal, `nonce‖ciphertext` blob out, `aad` bound into authentication) with HKDF-SHA256 key derivation (`derive`) for purpose-scoped subkeys. Compiles unmodified for `wasm32-unknown-unknown` (workerd / browser) — the nonce source is WebCrypto there, `getrandom` natively, with no backend configuration or rustflags in the consuming project.
 - **`full`**: Enables all features.
 
 ## Installation
@@ -15,42 +15,35 @@ Add this to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-cryptox = { version = "1.1.0", features = ["full"] }
+cryptox = { version = "2.0.0", features = ["full"] }
 ```
 
 ## Quick Start
 
 ```rust
-use cryptox::{Algorithm, uuid::{self, Uuid}, hash::StreamingHasher};
+use cryptox::{encrypt, Algorithm, uuid::{self, Uuid}};
 
-fn main() {
-    // Generate a SHA256 hash
-    let hashed = Algorithm::sha256(b"content");
-    println!("Hash is - {}", hashed);
+// Deterministic identity (e.g. vector-database point ids keyed by relpath#index)
+let chunk_id = uuid::v5(Uuid::NAMESPACE_OID, "notes/idea.md#3");
 
-    // Hash data incrementally as it arrives
-    let streamed = StreamingHasher::new(Algorithm::Sha256).update(b"cont").update(b"ent").finalize_hex();
-    println!("Streaming hash is - {}", streamed);
+// One-shot and streaming hashing
+let hashed = Algorithm::sha256(b"content");
+let streamed = StreamingHasher::new(Algorithm::Sha256).update(b"cont").update(b"ent").finalize_hex();
 
-    // Generate a UUID v4
-    let id = uuid::v4();
-    println!("Id is - {}", id);
-
-    // Generate a deterministic UUID v5 (same namespace + name, same UUID)
-    let stable = uuid::v5(Uuid::NAMESPACE_OID, "stable-thing");
-    println!("Stable Id is - {}", stable);
-
-    // Generate a random hex string
-    let hex = rand::hex(16);
-    println!("Hex is - {}", hex);
-}
+// Purpose-scoped subkey from a master secret, then seal a payload
+let key: [u8; 32] = encrypt::derive(b"master secret", b"metalmind/v1", b"metalmind/rag", 32)
+    .unwrap()
+    .try_into()
+    .unwrap();
+let sealed = encrypt::seal(&key, b"secret payload", b"chunk-meta").unwrap();
+assert_eq!(encrypt::open(&key, &sealed, b"chunk-meta").unwrap(), b"secret payload");
 ```
 
 ## Modules
 
 - [`uuid`](https://docs.rs/cryptox/latest/cryptox/uuid/)
 - [`hash`](https://docs.rs/cryptox/latest/cryptox/hash/)
-- [`rand`](https://docs.rs/cryptox/latest/cryptox/rand/)
+- [`encrypt`](https://docs.rs/cryptox/latest/cryptox/encrypt/)
 
 ## License
 
